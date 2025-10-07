@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Momentum - Admin Login</title>
+    <style>
+        body { font-family: Arial; text-align: center; margin-top: 100px; background: #f5f5f5; }
+        .login-box { 
+            display: inline-block; padding: 40px; border: 1px solid #ddd; 
+            border-radius: 10px; background: white; box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+        }
+        input { 
+            margin: 10px; padding: 12px; width: 220px; border: 1px solid #ddd; 
+            border-radius: 5px; font-size: 14px; 
+        }
+        button { 
+            padding: 12px 30px; background: #007bff; color: white; border: none; 
+            border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 10px; 
+        }
+        button:hover { background: #0056b3; }
+        h2 { color: #333; margin-bottom: 10px; }
+        p { color: #666; margin-bottom: 30px; }
+        
+        .toast { 
+            position: fixed; top: 20px; right: 20px; padding: 15px; border-radius: 5px; 
+            color: white; font-weight: bold; z-index: 1000; min-width: 250px;
+            animation: slideIn 0.3s ease;
+        }
+        .toast.success { background: #28a745; }
+        .toast.error { background: #dc3545; }
+        .toast.warning { background: #ffc107; color: #212529; }
+        .toast.info { background: #17a2b8; }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="toast {{ category }}" id="toast">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="login-box">
+        <h2> Momentum</h2>
+        <p>Social Media Automation Platform</p>
+        <form method="POST">
+            <input type="text" name="username" placeholder="Username" required><br>
+            <input type="password" name="password" placeholder="Password" required><br>
+            <button type="submit">Login</button>
+        </form>
+        
+        <div style="margin-top: 20px; font-size: 12px; color: #999;">
+            <p>Test Credentials:</p>
+            <p>sabbari/momentum123 | admin/admin123 | momentum/social2024</p>
+        </div>
+    </div>
+
+    <script>
+        setTimeout(function() {
+            const toast = document.getElementById('toast');
+            if (toast) {
+                toast.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(() => toast.remove(), 300);
+            }
+        }, 3000);
+        
+        // Clean development - no auto-refresh spam
+        // Flask handles file changes automatically
+    </script>
+</body>
+</html>

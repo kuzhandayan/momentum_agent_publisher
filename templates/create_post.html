@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Create Post - Momentum</title>
+    <link rel="stylesheet" href="/static/css/toast.css">
+    <style>
+        body { font-family: Arial; margin: 0; padding: 20px; background: #f5f5f5; }
+        .header { 
+            background: #007bff; color: white; padding: 20px; border-radius: 5px; 
+            margin-bottom: 20px; display: flex; justify-content: space-between; 
+            align-items: center; 
+        }
+        .content-area { 
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px; 
+            margin-bottom: 20px; 
+        }
+        .card { 
+            background: white; padding: 25px; border-radius: 8px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+        }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: bold; color: #333; }
+        .form-group input, .form-group textarea, .form-group select { 
+            width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; 
+            font-size: 14px; box-sizing: border-box; 
+        }
+        .form-group textarea { height: 150px; resize: vertical; }
+        .btn { 
+            padding: 12px 24px; background: #007bff; color: white; border: none; 
+            border-radius: 5px; cursor: pointer; font-size: 14px; margin: 5px; 
+            text-decoration: none; display: inline-block;
+        }
+        .btn:hover { background: #0056b3; }
+        .btn-ai { background: #6f42c1; }
+        .btn-ai:hover { background: #5a32a3; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+        .btn-media { background: #fd7e14; }
+        .btn-media:hover { background: #e8590c; }
+        .platform-selector { 
+            display: flex; gap: 15px; flex-wrap: wrap; margin-top: 10px; 
+        }
+        .platform-checkbox { 
+            display: flex; align-items: center; padding: 10px 15px; 
+            background: #f8f9fa; border-radius: 20px; cursor: pointer; 
+        }
+        .platform-checkbox input { width: auto; margin-right: 8px; }
+        .platform-checkbox.selected { background: #e3f2fd; border: 2px solid #2196f3; }
+        .preview-area { 
+            background: #f8f9fa; padding: 20px; border-radius: 8px; 
+            border-left: 4px solid #007bff; min-height: 150px;
+        }
+        .ai-suggestion { 
+            background: #e8f5e8; padding: 15px; border-radius: 5px; 
+            margin: 10px 0; border-left: 4px solid #28a745; 
+        }
+        .media-preview { 
+            background: #fff3cd; padding: 15px; border-radius: 5px; 
+            margin: 10px 0; border-left: 4px solid #fd7e14; 
+        }
+        .ai-generated-images {
+            margin: 15px 0;
+        }
+        .ai-image-item {
+            margin: 10px 0; 
+            padding: 10px; 
+            border: 2px dashed #ddd; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .ai-image-item:hover {
+            border-color: #007bff;
+            background: #f8f9ff;
+        }
+        .ai-image-item.selected {
+            border-color: #28a745;
+            background: #e8f5e8;
+        }
+        .ai-image-item.loading {
+            background: #f8f9fa;
+            border-color: #007bff;
+        }
+        .ai-image-item.loading::after {
+            content: "Loading...";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #007bff;
+            font-size: 14px;
+        }
+        .char-counter { 
+            text-align: right; font-size: 12px; color: #666; margin-top: 5px; 
+        }
+        .back-btn { background: #6c757d; }
+        .back-btn:hover { background: #5a6268; }
+        /* Toast system is now handled by common CSS file */
+        .file-input { display: none; }
+        .media-container img { 
+            max-width: 100%; 
+            height: auto; 
+            border-radius: 8px; 
+            margin-top: 10px;
+            display: block;
+        }
+        .media-container video { max-width: 100%; height: auto; border-radius: 8px; margin-top: 10px; }
+        .ai-image-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .image-load-error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border-left: 4px solid #dc3545;
+        }
+        .direct-link {
+            color: #007bff;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        .preview-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 5px;
+            margin-top: 10px;
+            transition: opacity 0.3s ease;
+        }
+        .preview-image.loading {
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <!-- Enhanced Toast Notification Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Flash Messages (Fallback) -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="toast {{ category }}" id="toast">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="header">
+        <div>
+            <h1>🎨 Create New Post</h1>
+            <p>AI-Powered Content + Image Generation with Gemini</p>
+        </div>
+        <div>
+            <a href="/dashboard" class="btn back-btn">← Back to Dashboard</a>
+        </div>
+    </div>
+
+    <div class="content-area">
+        <!-- Content Creation Form -->
+        <div class="card">
+            <h3>📝 Content Creator</h3>
+            <form method="POST" action="/create_post" id="postForm">
+                <div class="form-group">
+                    <label>📱 Select Platforms:</label>
+                    <div class="platform-selector">
+                        <label class="platform-checkbox">
+                            <input type="checkbox" name="platforms" value="linkedin" checked>
+                            LinkedIn
+                        </label>
+                        <label class="platform-checkbox">
+                            <input type="checkbox" name="platforms" value="instagram">
+                            Instagram
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>🎯 Content Type:</label>
+                    <select name="content_type" id="contentType">
+                        <option value="professional">Professional Update</option>
+                        <option value="educational">Educational Content</option>
+                        <option value="motivational">Motivational Post</option>
+                        <option value="industry_news">Industry News</option>
+                        <option value="personal_story">Personal Story</option>
+                        <option value="custom">Custom Topic</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>💡 Topic/Keywords:</label>
+                    <input type="text" name="topic" placeholder="e.g., AI automation, blockchain, productivity tips" required>
+                </div>
+
+                <div class="form-group">
+                    <label>🏷️ Hashtags (Optional):</label>
+                    <input type="text" name="hashtags" placeholder="#AI #SocialMedia #Automation">
+                </div>
+
+                <div class="form-group">
+                    <label>📸 Media Upload (Optional):</label>
+                    <input type="file" id="mediaFile" class="file-input" accept="image/*,video/*">
+                    <button type="button" class="btn btn-media" onclick="document.getElementById('mediaFile').click()">
+                        📁 Upload Image/Video
+                    </button>
+                    <input type="hidden" name="media_url" id="mediaUrl">
+                    <input type="hidden" name="media_type" id="mediaType">
+                    <input type="hidden" name="ai_images" id="aiImagesData">
+                    <div id="mediaPreview" class="media-container"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>✍️ Post Content:</label>
+                    <textarea name="custom_content" placeholder="Write your content or click 'Generate AI Content' to create automatically. Use the checkbox to enable/disable image generation." required></textarea>
+                    <div class="char-counter">0/2200 characters</div>
+                </div>
+
+                <div class="form-group">
+                    <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                        <button type="button" class="btn btn-ai" onclick="generateAIContent()">
+                            🤖 Generate AI Content
+                        </button>
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 14px;">
+                            <input type="checkbox" id="generateImages" style="width: auto; margin: 0;">
+                            <span>🖼️ Generate Images</span>
+                        </label>
+                        <button type="button" onclick="toggleImageCheckbox()" style="background: #6c757d; color: white; border: none; padding: 5px 10px; border-radius: 3px; font-size: 12px; cursor: pointer; margin-left: 10px;">
+                            🔄 Toggle
+                        </button>
+                    </div>
+                    <div style="margin-top: 10px; font-size: 12px; color: #666;">
+                        💡 <strong>Image Generation:</strong> 
+                        <span id="imageStatus">✅ Images will be generated with content</span>
+                    </div>
+                    <button type="submit" class="btn btn-success">
+                        📤 Create Post
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Preview Area -->
+        <div class="card">
+            <h3>Post Preview</h3>
+            <div class="preview-area">
+                <div id="postPreview">
+                    <p><em>Your post preview will appear here...</em></p>
+                </div>
+            </div>
+
+            <div id="aiSuggestions" style="margin-top: 20px;">
+                <!-- AI suggestions and generated images will appear here -->
+            </div>
+
+            <div style="margin-top: 20px;">
+                <h4>📊 Engagement Prediction:</h4>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 10px;">
+                    <div style="text-align: center; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+                        <div style="font-size: 18px; font-weight: bold; color: #007bff;" id="predictedLikes">~0</div>
+                        <div style="font-size: 12px; color: #666;">Expected Likes</div>
+                    </div>
+                    <div style="text-align: center; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+                        <div style="font-size: 18px; font-weight: bold; color: #28a745;" id="predictedComments">~0</div>
+                        <div style="font-size: 12px; color: #666;">Expected Comments</div>
+                    </div>
+                    <div style="text-align: center; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+                        <div style="font-size: 18px; font-weight: bold; color: #ffc107;" id="predictedShares">~0</div>
+                        <div style="font-size: 12px; color: #666;">Expected Shares</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedAIImage = null;
+        let generatedImages = [];
+
+        // Auto-hide toast
+        setTimeout(function() {
+            const toast = document.getElementById('toast');
+            if (toast) {
+                toast.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(() => toast.remove(), 300);
+            }
+        }, 3000);
+
+        // Character counter
+        document.querySelector('textarea[name="custom_content"]').addEventListener('input', function() {
+            const charCount = this.value.length;
+            const counter = document.querySelector('.char-counter');
+            counter.textContent = `${charCount}/2200 characters`;
+            
+            if (charCount > 2200) {
+                counter.style.color = '#dc3545';
+            } else if (charCount > 1800) {
+                counter.style.color = '#ffc107';
+            } else {
+                counter.style.color = '#666';
+            }
+
+            // Update preview and predictions
+            updatePreview();
+            updatePredictions(charCount);
+        });
+
+        // Platform selector styling
+        document.querySelectorAll('.platform-checkbox input').forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const label = this.closest('.platform-checkbox');
+                if (this.checked) {
+                    label.classList.add('selected');
+                } else {
+                    label.classList.remove('selected');
+                }
+            });
+        });
+
+        // Initialize selected platforms
+        document.querySelectorAll('.platform-checkbox input:checked').forEach(checkbox => {
+            checkbox.closest('.platform-checkbox').classList.add('selected');
+        });
+
+        // Initialize image generation checkbox state
+        const generateImagesCheckbox = document.getElementById('generateImages');
+        const imageStatus = document.getElementById('imageStatus');
+        
+        function updateImageStatus() {
+            if (generateImagesCheckbox.checked) {
+                imageStatus.innerHTML = '✅ Images will be generated with content';
+                imageStatus.style.color = '#28a745';
+            } else {
+                imageStatus.innerHTML = '❌ No images will be generated';
+                imageStatus.style.color = '#dc3545';
+            }
+        }
+        
+        // Set initial status
+        updateImageStatus();
+        
+        // Update status when checkbox changes
+        generateImagesCheckbox.addEventListener('change', updateImageStatus);
+        
+        // Force checkbox to be unchecked initially to ensure proper state
+        generateImagesCheckbox.checked = false;
+        updateImageStatus();
+        
+        // Add click handler to ensure state is properly managed
+        generateImagesCheckbox.addEventListener('click', function() {
+            // Small delay to ensure the checkbox state has changed
+            setTimeout(() => {
+                updateImageStatus();
+            }, 10);
+        });
+        
+        // Function to reset checkbox state
+        function resetImageCheckbox() {
+            generateImagesCheckbox.checked = false;
+            updateImageStatus();
+        }
+        
+        // Function to debug checkbox state
+        function debugCheckboxState() {
+            const checkbox = document.getElementById('generateImages');
+            console.log('🔍 Checkbox element:', checkbox);
+            console.log('🔍 Checkbox checked:', checkbox.checked);
+            console.log('🔍 Checkbox value:', checkbox.value);
+            console.log('🔍 Checkbox type:', checkbox.type);
+        }
+        
+        // Function to toggle checkbox state
+        function toggleImageCheckbox() {
+            const checkbox = document.getElementById('generateImages');
+            checkbox.checked = !checkbox.checked;
+            updateImageStatus();
+            debugCheckboxState();
+            showToast(`Image generation ${checkbox.checked ? 'enabled' : 'disabled'}`, checkbox.checked ? 'success' : 'info');
+        }
+        
+        // Reset checkbox on page load to ensure clean state
+        document.addEventListener('DOMContentLoaded', function() {
+            resetImageCheckbox();
+            debugCheckboxState();
+        });
+
+        // Media file upload handler
+        document.getElementById('mediaFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const formData = new FormData();
+                formData.append('media_file', file);
+
+                // Show upload progress
+                document.getElementById('mediaPreview').innerHTML = '<p>🔄 Uploading to cloud storage...</p>';
+
+                fetch('/upload_media', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('mediaUrl').value = data.url;
+                        document.getElementById('mediaType').value = data.media_type;
+                        
+                        // Show preview with enhanced error handling
+                        let previewHtml;
+                        if (data.media_type === 'image') {
+                            previewHtml = `<img src="${data.url}" alt="Uploaded image" onload="console.log('Uploaded image loaded')" onerror="handleImageError(this)">`;
+                        } else {
+                            previewHtml = `<video controls><source src="${data.url}" type="video/mp4"></video>`;
+                        }
+                        
+                        document.getElementById('mediaPreview').innerHTML = `
+                            <div class="media-preview">
+                                <strong>📸 Media uploaded successfully!</strong>
+                                ${previewHtml}
+                                <p style="margin-top: 10px;"><small>URL: ${data.url}</small></p>
+                            </div>
+                        `;
+                        
+                        updatePreview();
+                    } else {
+                        document.getElementById('mediaPreview').innerHTML = `<p style="color: red;">❌ Upload failed: ${data.error}</p>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('Upload error:', error);
+                    document.getElementById('mediaPreview').innerHTML = '<p style="color: red;">❌ Upload failed. Please try again.</p>';
+                });
+            }
+        });
+
+        // Enhanced function to select generated AI image with better error handling
+        function selectGeneratedImage(imageUrl, imageData) {
+            console.log('Selecting AI image:', imageUrl);
+            
+            // Clear previous selection
+            document.querySelectorAll('.ai-image-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            // Mark new selection
+            event.target.closest('.ai-image-item').classList.add('selected');
+            
+            selectedAIImage = imageData;
+            
+            // Set the selected image as media
+            document.getElementById('mediaUrl').value = imageUrl;
+            document.getElementById('mediaType').value = 'image';
+            
+            // Force image preload with error handling
+            const testImg = new Image();
+            testImg.crossOrigin = "anonymous";
+            
+            testImg.onload = function() {
+                console.log('✅ AI image loaded successfully');
+                document.getElementById('mediaPreview').innerHTML = `
+                    <div class="media-preview">
+                        <strong>🖼️ AI Generated Image Selected!</strong>
+                        <img src="${imageUrl}" style="max-width: 100%; margin-top: 10px; border-radius: 8px;" 
+                             alt="AI Generated Image" onload="console.log('Preview image loaded')" 
+                             onerror="handleImageError(this)">
+                        <p style="margin-top: 10px;"><small>Prompt: ${imageData.prompt}</small></p>
+                        <p><small>URL: ${imageUrl}</small></p>
+                    </div>
+                `;
+                updatePreview();
+            };
+            
+            testImg.onerror = function() {
+                console.warn('⚠️ AI image needs time to generate, showing fallback');
+                document.getElementById('mediaPreview').innerHTML = `
+                    <div class="media-preview">
+                        <strong>🖼️ AI Generated Image Selected!</strong>
+                        <div class="image-load-error">
+                            <p>⚠️ Image is being generated by AI. This may take a few moments.</p>
+                            <p><span class="direct-link" onclick="window.open('${imageUrl}', '_blank')">Click here to view image directly</span></p>
+                            <p style="margin-top: 10px;"><small>Prompt: ${imageData.prompt}</small></p>
+                        </div>
+                    </div>
+                `;
+                updatePreview();
+            };
+            
+            testImg.src = imageUrl;
+        }
+
+        // Enhanced image error handler
+        function handleImageError(img) {
+            console.warn('Image failed to load:', img.src);
+            img.style.display = 'none';
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'image-load-error';
+            errorDiv.innerHTML = `
+                <p>⚠️ Image temporarily unavailable</p>
+                <p><span class="direct-link" onclick="window.open('${img.src}', '_blank')">View image directly</span></p>
+            `;
+            img.parentNode.insertBefore(errorDiv, img);
+        }
+
+        // Enhanced update preview with better image handling
+        function updatePreview() {
+            const content = document.querySelector('textarea[name="custom_content"]').value;
+            const mediaUrl = document.getElementById('mediaUrl').value;
+            const mediaType = document.getElementById('mediaType').value;
+            
+            let previewContent = content ? `<p>${content.replace(/\n/g, '<br>')}</p>` : '<p><em>Your post preview will appear here...</em></p>';
+            
+            if (mediaUrl) {
+                if (mediaType === 'image') {
+                    previewContent += `
+                        <img src="${mediaUrl}" 
+                             class="preview-image" 
+                             style="max-width: 100%; margin-top: 10px; border-radius: 5px;" 
+                             alt="Selected image"
+                             onload="this.classList.remove('loading'); console.log('Preview updated with image')"
+                             onerror="handlePreviewImageError(this)"
+                             onloadstart="this.classList.add('loading')">
+                    `;
+                } else if (mediaType === 'video') {
+                    previewContent += `<video controls style="max-width: 100%; margin-top: 10px; border-radius: 5px;"><source src="${mediaUrl}"></video>`;
+                }
+            }
+            
+            document.getElementById('postPreview').innerHTML = previewContent;
+        }
+
+        // Preview image error handler
+        function handlePreviewImageError(img) {
+            img.style.display = 'none';
+            const placeholder = document.createElement('div');
+            placeholder.style.cssText = 'background: #f8f9fa; padding: 20px; border-radius: 5px; text-align: center; margin-top: 10px; border: 2px dashed #ddd;';
+            placeholder.innerHTML = `
+                <p style="margin: 0; color: #666;">🖼️ Image preview loading...</p>
+                <small style="color: #888;">AI-generated images may take a moment to appear</small>
+            `;
+            img.parentNode.insertBefore(placeholder, img);
+        }
+
+        // Update engagement predictions
+        function updatePredictions(charCount) {
+            const baseScore = Math.max(10, charCount / 10);
+            const mediaBonus = document.getElementById('mediaUrl').value ? 1.8 : 1; // Higher bonus for AI-generated images
+            const aiImageBonus = generatedImages.length > 0 ? 1.3 : 1; // Bonus for AI-generated content
+            const likes = Math.floor(baseScore * mediaBonus * aiImageBonus * (0.8 + Math.random() * 0.4));
+            const comments = Math.floor(likes * 0.18);
+            const shares = Math.floor(likes * 0.12);
+
+            document.getElementById('predictedLikes').textContent = `~${likes}`;
+            document.getElementById('predictedComments').textContent = `~${comments}`;
+            document.getElementById('predictedShares').textContent = `~${shares}`;
+        }
+
+        // Simple and Fast AI Content Generation
+        function generateAIContent() {
+            const topic = document.querySelector('input[name="topic"]').value;
+            const contentType = document.querySelector('select[name="content_type"]').value;
+            const platforms = Array.from(document.querySelectorAll('input[name="platforms"]:checked'))
+                              .map(cb => cb.value);
+            
+            // Force re-read of checkbox state to ensure accuracy
+            const generateImages = document.getElementById('generateImages').checked;
+            
+            console.log('🔍 Checkbox state:', generateImages);
+            console.log('🔍 Checkbox element:', document.getElementById('generateImages'));
+            
+            if (!topic) {
+                showToast('⚠️ Please enter a topic or keywords first!', 'warning');
+                return;
+            }
+
+            if (platforms.length === 0) {
+                showToast('⚠️ Please select at least one platform!', 'warning');
+                return;
+            }
+
+            // Clear previous generated images if not generating new ones
+            if (!generateImages) {
+                clearGeneratedImages();
+            }
+
+            // Show loading state
+            const aiBtn = document.querySelector('.btn-ai');
+            const originalText = aiBtn.innerHTML;
+            
+            if (generateImages) {
+                aiBtn.innerHTML = '<span class="loading-spinner"></span> Generating Content + Images...';
+            } else {
+                aiBtn.innerHTML = '<span class="loading-spinner"></span> Generating Content...';
+            }
+            aiBtn.disabled = true;
+
+            // Call Flask endpoint for AI generation
+            fetch('/generate_ai_content', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    topic: topic,
+                    content_type: contentType,
+                    platforms: platforms,
+                    generate_images: generateImages
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Set content
+                    document.querySelector('textarea[name="custom_content"]').value = data.content;
+                    updatePreview();
+                    
+                    // Handle images based on checkbox state
+                    const generateImages = document.getElementById('generateImages').checked;
+                    
+                    if (generateImages && data.images && data.images.length > 0) {
+                        // Store and display generated images
+                        generatedImages = data.images;
+                        displayGeneratedImages(data.images);
+                        showToast('AI content and images generated successfully!', 'success');
+                    } else if (generateImages) {
+                        // Images were requested but failed
+                        generatedImages = [];
+                        clearGeneratedImages();
+                        showToast(' Content generated but images failed. Check your image generation settings.', 'warning');
+                    } else {
+                        // No images requested
+                        generatedImages = [];
+                        clearGeneratedImages();
+                        showToast('AI content generated successfully! (No images requested)', 'success');
+                    }
+                    
+                    // Update character counter
+                    document.querySelector('textarea[name="custom_content"]').dispatchEvent(new Event('input'));
+                    
+                } else {
+                    showToast('AI generation failed: ' + data.error, 'error');
+                }
+                
+                // Reset button
+                aiBtn.innerHTML = originalText;
+                aiBtn.disabled = false;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('❌ AI generation failed. Please try again.', 'error');
+                
+                // Reset button
+                aiBtn.innerHTML = originalText;
+                aiBtn.disabled = false;
+            });
+        }
+
+        // Enhanced AI image load handler
+        function handleAIImageLoad(img, index) {
+            console.log(` AI image ${index + 1} loaded successfully`);
+            const container = document.getElementById(`ai-img-${index}`);
+            const statusDiv = document.getElementById(`status-${index}`);
+            
+            if (container) {
+                container.classList.remove('loading');
+                container.style.borderColor = '#28a745';
+                container.style.background = '#e8f5e8';
+            }
+            
+            if (statusDiv) {
+                statusDiv.textContent = '✅ Loaded & Ready';
+                statusDiv.style.color = '#28a745';
+            }
+        }
+
+        // Enhanced AI image error handler
+        function handleAIImageError(img, index) {
+            console.warn(`❌ AI image ${index + 1} failed to load: ${img.src}`);
+            const container = document.getElementById(`ai-img-${index}`);
+            const statusDiv = document.getElementById(`status-${index}`);
+            
+            if (container) {
+                container.classList.remove('loading');
+                container.style.borderColor = '#dc3545';
+                container.style.background = '#f8d7da';
+            }
+            
+            if (statusDiv) {
+                statusDiv.textContent = '⚠️ Loading failed - Click to view directly';
+                statusDiv.style.color = '#dc3545';
+            }
+            
+            // Add retry functionality
+            img.style.display = 'none';
+            const placeholder = document.createElement('div');
+            placeholder.style.cssText = 'background: #f8f9fa; padding: 15px; border: 2px dashed #ddd; border-radius: 8px; text-align: center;';
+            placeholder.innerHTML = `
+                <p style="margin: 0; color: #666; font-size: 12px;">🎨 AI Image ${index + 1}</p>
+                <small style="color: #888; font-size: 10px;">Image may still be generating...</small>
+                <br><br>
+                <button onclick="retryImageLoad('${img.src}', ${index})" style="background: #007bff; color: white; border: none; padding: 5px 10px; border-radius: 3px; font-size: 10px; cursor: pointer; margin-right: 5px;">
+                    🔄 Retry
+                </button>
+                <button onclick="window.open('${img.src}', '_blank')" style="background: #28a745; color: white; border: none; padding: 5px 10px; border-radius: 3px; font-size: 10px; cursor: pointer;">
+                    🔗 View Direct
+                </button>
+            `;
+            img.parentNode.insertBefore(placeholder, img);
+        }
+
+        // Retry image loading function
+        function retryImageLoad(imageUrl, index) {
+            const container = document.getElementById(`ai-img-${index}`);
+            const statusDiv = document.getElementById(`status-${index}`);
+            
+            if (statusDiv) {
+                statusDiv.textContent = '🔄 Retrying...';
+                statusDiv.style.color = '#007bff';
+            }
+            
+            // Remove placeholder and show image again
+            const placeholder = container.querySelector('div');
+            if (placeholder) {
+                placeholder.remove();
+            }
+            
+            const img = container.querySelector('img');
+            if (img) {
+                img.style.display = 'block';
+                img.src = imageUrl + '?retry=' + Date.now(); // Add cache buster
+            }
+        }
+
+        console.log('🎨 Content Creator loaded - Gemini AI + Enhanced Image Generation ready!');
+
+        // Function to clear generated images
+        function clearGeneratedImages() {
+            const aiSuggestions = document.getElementById('aiSuggestions');
+            aiSuggestions.innerHTML = '';
+            generatedImages = [];
+            selectedAIImage = null;
+        }
+
+        // Function to display generated images
+        function displayGeneratedImages(images) {
+            const aiSuggestions = document.getElementById('aiSuggestions');
+            
+            let imageHtml = `
+                <div class="ai-generated-images">
+                    <h4 style="margin-bottom: 15px;">🖼️ AI Generated Images (Click to select):</h4>
+                    <div class="ai-image-grid">
+            `;
+            
+            images.forEach((img, index) => {
+                if (img.url && img.url !== 'null') {
+                    const safeImageData = JSON.stringify(img).replace(/"/g, '&quot;');
+                    const cacheBusterUrl = img.url + (img.url.includes('?') ? '&' : '?') + 'cb=' + Date.now();
+                    
+                    imageHtml += `
+                        <div class="ai-image-item loading" id="ai-img-${index}" onclick="selectGeneratedImage('${img.url}', ${safeImageData})" style="cursor: pointer; transition: all 0.3s;">
+                            <img src="${cacheBusterUrl}" 
+                                 style="width: 100%; border-radius: 8px; transition: opacity 0.3s;" 
+                                 alt="AI generated image ${index + 1}"
+                                 onload="handleAIImageLoad(this, ${index})"
+                                 onerror="handleAIImageError(this, ${index})"
+                                 crossorigin="anonymous">
+                            <p style="font-size: 11px; color: #666; margin: 8px 0 0 0; text-align: center;">
+                                Image ${index + 1}: ${img.prompt.substring(0, 50)}...
+                            </p>
+                            <div class="image-status" id="status-${index}" style="font-size: 10px; color: #007bff; margin-top: 5px; text-align: center;">
+                                🔄 Loading...
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // Handle failed image generation
+                    imageHtml += `
+                        <div class="ai-image-item" style="border-color: #dc3545; background: #f8d7da;">
+                            <div style="padding: 20px; text-align: center; color: #721c24;">
+                                <p>❌ Image ${index + 1} Generation Failed</p>
+                                <small>Error: ${img.error || 'Unknown error'}</small>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            
+            imageHtml += `
+                    </div>
+                </div>
+            `;
+            
+            aiSuggestions.innerHTML = imageHtml;
+        }
+    </script>
+    
+    <!-- Common Toast System -->
+    <script src="/static/js/toast.js"></script>
+</body>
+</html>
